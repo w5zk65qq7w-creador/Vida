@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Para mi vida</title>
+    <style>
+        body { 
+            margin: 0; 
+            background-color: #000; 
+            overflow: hidden; 
+            font-family: 'Arial', sans-serif; 
+        }
+        canvas { display: block; }
+        #ui { 
+            position: absolute; 
+            top: 50%; 
+            left: 50%; 
+            transform: translate(-50%, -50%); 
+            z-index: 10; 
+        }
+        button {
+            padding: 15px 40px; 
+            font-size: 18px; 
+            background: rgba(0, 0, 0, 0.5); 
+            color: #d8b4fe; 
+            border: 2px solid #d8b4fe; 
+            border-radius: 50px; 
+            cursor: pointer; 
+            transition: 0.3s;
+            text-transform: uppercase; 
+            letter-spacing: 2px;
+        }
+        button:hover { 
+            background: #d8b4fe; 
+            color: #000; 
+            box-shadow: 0 0 40px #d8b4fe; 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <button id="btnMain">presiona aquí mi vida</button>
+    </div>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const btn = document.getElementById('btnMain');
+        
+        let particles = [];
+        let currentPhraseIndex = 0;
+
+        const phrases = [
+            "Buenos días mi vidaa",
+            "espero que hoy te vaya super bien",
+            "te amo demasiado",
+            "recuerda que eres una tesa",
+            "y siempre te escogería",
+            "en esta y en mil vidas",
+            "porque eres la luz de mis días"
+        ];
+
+        function init() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+
+        window.addEventListener('resize', init);
+        init();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.destX = this.x;
+                this.destY = this.y;
+                this.vx = 0;
+                this.vy = 0;
+                this.ease = 0.08;
+                this.friction = 0.88;
+                this.color = '#d8b4fe';
+            }
+            update() {
+                this.vx += (this.destX - this.x) * this.ease;
+                this.vy += (this.destY - this.y) * this.ease;
+                this.vx *= this.friction;
+                this.vy *= this.friction;
+                this.x += this.vx;
+                this.y += this.vy;
+            }
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, 1.8, 1.8);
+            }
+        }
+
+        function getPoints(text) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const size = Math.min(canvas.width / 10, 38);
+            ctx.font = `bold ${size}px Arial`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            const points = [];
+            // Escaneo cada 4 píxeles para que sea fluido y no se trabe
+            for (let y = 0; y < canvas.height; y += 4) {
+                for (let x = 0; x < canvas.width; x += 4) {
+                    if (imageData[(y * canvas.width + x) * 4 + 3] > 128) {
+                        points.push({x, y});
+                    }
+                }
+            }
+            return points;
+        }
+
+        function createHearts() {
+            const heartPoints = [];
+            const centers = [
+                {x: 0.5, y: 0.5, s: 14}, // Grande centro
+                {x: 0.2, y: 0.3, s: 6},  // Esquinas
+                {x: 0.8, y: 0.3, s: 6},
+                {x: 0.2, y: 0.7, s: 6},
+                {x: 0.8, y: 0.7, s: 6}
+            ];
+            centers.forEach(c => {
+                for (let t = 0; t < Math.PI * 2; t += 0.1) {
+                    let x = 16 * Math.pow(Math.sin(t), 3);
+                    let y = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+                    heartPoints.push({
+                        x: (canvas.width * c.x) + x * c.s,
+                        y: (canvas.height * c.y) + y * c.s
+                    });
+                }
+            });
+            return heartPoints;
+        }
+
+        function showNext() {
+            if (currentPhraseIndex < phrases.length) {
+                const points = getPoints(phrases[currentPhraseIndex]);
+                
+                // Asegurar que tenemos suficientes partículas
+                while (particles.length < points.length) {
+                    particles.push(new Particle());
+                }
+
+                particles.forEach((p, i) => {
+                    if (i < points.length) {
+                        p.destX = points[i].x;
+                        p.destY = points[i].y;
+                    } else {
+                        // Desvanecer partículas extra fuera de la vista
+                        p.destY = -20;
+                    }
+                });
+                currentPhraseIndex++;
+                setTimeout(showNext, 3800);
+            } else {
+                const hearts = createHearts();
+                particles.forEach((p, i) => {
+                    const h = hearts[i % hearts.length];
+                    p.destX = h.x;
+                    p.destY = h.y;
+                    p.color = "#f3e8ff";
+                });
+            }
+        }
+
+        function animate() {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animate);
+        }
+
+        btn.addEventListener('click', () => {
+            document.getElementById('ui').style.display = 'none';
+            showNext();
+            animate();
+        });
+    </script>
+</body>
+</html>
